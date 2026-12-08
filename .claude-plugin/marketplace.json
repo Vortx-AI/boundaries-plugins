@@ -1,0 +1,20 @@
+{
+  "name": "geoqa-boundaries",
+  "owner": {
+    "name": "Vortx AI",
+    "url": "https://geo.qa"
+  },
+  "description": "geo.qa Boundaries for Claude Code: a sensor that runs your decoys' hook on every tool call and holds no secret, and a console that reads alerts and signed verdicts and shows no decoy's place.",
+  "plugins": [
+    {
+      "name": "boundaries-sensor",
+      "source": "./boundaries-sensor",
+      "description": "Runs this machine's geo.qa Boundaries hook on every tool call: stops an agent at a decoy and sends signed evidence. Holds no secret that can read a decoy."
+    },
+    {
+      "name": "boundaries-console",
+      "source": "./boundaries-console",
+      "description": "Read alerts and get signed verdicts of a geo.qa workspace. Holds a workspace key: install only where no watched agent runs."
+    }
+  ]
+}

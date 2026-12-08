@@ -1,0 +1,91 @@
+# geo.qa Boundaries plugins
+
+Plugins that bring [geo.qa Boundaries](https://geo.qa) into Claude Code. Boundaries places decoys where your agents
+work. When anything uses one, geo.qa records a signed alert, made outside the agent, that anyone can check offline.
+
+| Plugin | For | Holds |
+|---|---|---|
+| `boundaries-sensor` | every machine where an agent runs | no secret |
+| `boundaries-console` | the people who run the decoys | a workspace key |
+
+## Why two plugins
+
+A watched agent runs as the same user as you, so it can read any key on its machine. A key that can list your decoys
+would let it find them and step around them. So the sensor carries nothing that can read a decoy, and the console,
+which does hold a key, is installed only where no watched agent runs.
+
+## boundaries-sensor
+
+It runs the hook file geo.qa made for your decoy before and after every tool call, at session start and at stop. The
+hook file holds salted hashes of the decoy's tripwires and a secret that can only report and send heartbeats. When the
+agent reaches a decoy, the call is stopped and the crossing is reported as signed evidence.
+
+The sensor looks for the hook file in this order:
+
+1. the admin's copy, not writable by the user: `/etc/geoqa/geoqa_hook.py` (Linux),
+   `/Library/Application Support/geoqa/geoqa_hook.py` (macOS), `%ProgramData%\geoqa\geoqa_hook.py` (Windows);
+2. the file named by `GEOQA_HOOK_FILE`;
+3. `~/.geoqa/geoqa_hook.py`.
+
+With no hook file nothing is recorded, and the decoy's verdict says "unknown", never "clean". A hook file someone
+replaced or emptied sends no checked heartbeats, and the verdict shows that the same way. Get a hook file from your
+decoy's page on geo.qa (**Download geoqa_hook.py**); `/boundaries-sensor:setup` checks where it is.
+
+## boundaries-console
+
+A local MCP server with three tools:
+
+- `boundaries_overview`: the workspace's plan, this month's use, and its decoys with their alert counts;
+- `boundaries_alerts`: one decoy's newest alerts (when, which kind of decoy, which client, from where) and whether
+  its watcher sends checked heartbeats;
+- `boundaries_verdict`: a verdict signed by geo.qa for a time window, clean, tripped or unknown, with the command
+  that checks it offline.
+
+No tool returns a tripwire's value, path, private link, heartbeat address or signed record: a model's conversation
+is not a place for them. To see or plant decoys, use geo.qa. The console asks for a workspace key (My decoys >
+Workspace keys, on a Pro or Team plan) when it is enabled, and keeps it in your computer's credential store.
+`/boundaries-console:verdict` walks through a signed verdict.
+
+## Install
+
+```
+/plugin marketplace add Vortx-AI/boundaries-plugins
+/plugin install boundaries-sensor@geoqa-boundaries
+/plugin install boundaries-console@geoqa-boundaries
+```
+
+## Roll out to an organisation
+
+In Claude Code managed settings (server-managed, MDM, or `managed-settings.json`), require the sensor for everyone
+and allow only the marketplaces you trust:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "geoqa-boundaries": { "source": { "source": "github", "repo": "Vortx-AI/boundaries-plugins" } }
+  },
+  "enabledPlugins": { "boundaries-sensor@geoqa-boundaries": true },
+  "strictKnownMarketplaces": [{ "source": "github", "repo": "Vortx-AI/boundaries-plugins" }],
+  "allowManagedHooksOnly": true
+}
+```
+
+`strictKnownMarketplaces` with only this entry also blocks every other marketplace; add the ones your organisation
+uses. With `allowManagedHooksOnly`, hooks of plugins your managed settings force-enable still run. Put one hook file at
+the admin path above with your device management tool. Do not roll out the console to the machines being watched.
+
+In Claude's Organization settings > Plugins & skills, an owner can also sync this repository and set the sensor to
+**Required**.
+
+## What this does not do
+
+It detects; it does not prevent anything outside the tool calls the hook sees. A verdict covers only the decoys and
+watchers in it, for its window. geo.qa's signatures say what geo.qa recorded, not who operates a client.
+
+## Tests
+
+`python3 -I test_plugin.py` (standard library only), and `claude plugin validate .` for the manifests.
+
+## Licence
+
+MIT. Copyright (c) 2026 Vortx AI Private Limited. See LICENSE.

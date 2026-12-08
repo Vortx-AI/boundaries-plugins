@@ -1,0 +1,18 @@
+{
+  "name": "boundaries-console",
+  "version": "0.1.0",
+  "description": "geo.qa Boundaries for the people who run the decoys: read alerts and get signed verdicts from Claude. Holds a workspace key, so install it only where no watched agent runs. No tool shows where a decoy is.",
+  "author": { "name": "Vortx AI", "url": "https://geo.qa" },
+  "homepage": "https://geo.qa/docs",
+  "license": "MIT",
+  "keywords": ["security", "honeytokens", "agents", "evidence", "verdict"],
+  "userConfig": {
+    "workspace_key": {
+      "type": "string",
+      "title": "geo.qa workspace key",
+      "description": "A key from My decoys > Workspace keys (a Pro or Team workspace). Kept in this computer's credential store.",
+      "sensitive": true,
+      "required": true
+    }
+  }
+}

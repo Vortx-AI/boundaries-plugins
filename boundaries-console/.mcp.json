@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "boundaries": {
+      "command": "python3",
+      "args": ["-I", "${CLAUDE_PLUGIN_ROOT}/server/boundaries_mcp.py"],
+      "env": { "GEOQA_WORKSPACE_KEY": "${user_config.workspace_key}" }
+    }
+  }
+}

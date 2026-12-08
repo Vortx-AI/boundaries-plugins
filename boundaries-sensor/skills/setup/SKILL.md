@@ -1,0 +1,49 @@
+---
+name: setup
+description: Check whether geo.qa Boundaries is armed on this machine, and tell the person how to put the hook file in place. Use when the person asks to set up, check or fix the Boundaries sensor, or when the session-start note says no hook file is installed.
+disable-model-invocation: true
+---
+
+# Set up the geo.qa Boundaries sensor
+
+This plugin runs the hook file geo.qa made for one of the person's decoys, before and after every tool call. The plugin
+holds no secret. The hook file holds salted hashes of the decoy's tripwires and a secret that can only report and send
+heartbeats. It cannot read a decoy.
+
+## Rules for you
+
+- Do not ask the person for a decoy's private link, its secret, or a workspace key, and do not download the hook file
+  yourself. Whoever holds those can read the decoys this hook watches for. The person downloads the file.
+- Do not open, print or edit the hook file. Check only that it is in place.
+
+## 1. Check where it looks
+
+The sensor looks, in this order, for:
+
+1. the admin's copy: `/etc/geoqa/geoqa_hook.py` (Linux), `/Library/Application Support/geoqa/geoqa_hook.py` (macOS),
+   `%ProgramData%\geoqa\geoqa_hook.py` (Windows);
+2. the file named by `GEOQA_HOOK_FILE`, if it was set when this session started;
+3. `~/.geoqa/geoqa_hook.py`.
+
+Check which of these exist (for example `ls -l` on each path), and tell the person which one is used. If one exists,
+say the sensor is armed on this machine, and that the decoy's page on geo.qa shows a checked heartbeat within a few
+minutes of the next tool call.
+
+## 2. If none exists, tell the person how to add one
+
+Give them these steps to do themselves, outside this session:
+
+1. Open the decoy on geo.qa (its private link, or My decoys when signed in), and press **Download geoqa_hook.py**.
+   With a terminal instead: `curl -s https://geo.qa/api/ht/v1/manage/hook -H "X-Manage-Secret: $DECOY_SECRET" -o geoqa_hook.py`
+2. Move it to `~/.geoqa/geoqa_hook.py` (make the folder first: `mkdir -p ~/.geoqa`), and keep it readable only by
+   them: `chmod 600 ~/.geoqa/geoqa_hook.py`.
+3. Start a new session. Each tool call now runs the hook.
+
+For many machines, an admin puts one hook file at the admin path above with their device management tool, and
+enables this plugin for everyone in managed settings. The docs: https://geo.qa/docs#hook
+
+## What this does not do
+
+- It records nothing while no hook file is in place: the decoy's verdict then says "unknown", never "clean".
+- A hook file someone replaced or emptied sends no checked heartbeats, and the verdict shows that the same way.
+- It detects a crossing and stops the call; it does not prevent anything outside the tool calls it sees.
