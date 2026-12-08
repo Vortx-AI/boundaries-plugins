@@ -14,7 +14,7 @@
     {
       "name": "boundaries-console",
       "source": "./boundaries-console",
-      "description": "Read alerts and get signed verdicts of a geo.qa workspace. Holds a workspace key: install only where no watched agent runs."
+      "description": "Read alerts and get signed verdicts of your geo.qa decoys. Signs in with geo.qa, no key on the computer; it lists decoy names, so enable it only where no watched agent runs."
     }
   ]
 }

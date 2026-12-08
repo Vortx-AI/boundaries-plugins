@@ -6,13 +6,13 @@ work. When anything uses one, geo.qa records a signed alert, made outside the ag
 | Plugin | For | Holds |
 |---|---|---|
 | `boundaries-sensor` | every machine where an agent runs | no secret |
-| `boundaries-console` | the people who run the decoys | a workspace key |
+| `boundaries-console` | the people who run the decoys | no key: it signs in with geo.qa |
 
 ## Why two plugins
 
-A watched agent runs as the same user as you, so it can read any key on its machine. A key that can list your decoys
-would let it find them and step around them. So the sensor carries nothing that can read a decoy, and the console,
-which does hold a key, is installed only where no watched agent runs.
+A watched agent runs as the same user as you, so it can read any key on its machine, and use any tool its session
+has. Something that can list your decoys would let it find them and step around them. So the sensor carries nothing
+that can read a decoy, and the console, which lists your decoys' names, is enabled only where no watched agent runs.
 
 ## boundaries-sensor
 
@@ -35,7 +35,7 @@ from your decoy's page on geo.qa (**Download geoqa_hook.py**).
 
 ## boundaries-console
 
-A local MCP server with three tools:
+geo.qa's console, `https://geo.qa/api/ht/v1/mcp`, an MCP server over HTTP with three read-only tools:
 
 - `boundaries_overview`: the workspace's plan, this month's use, and its decoys with their alert counts;
 - `boundaries_alerts`: one decoy's newest alerts (when, which kind of decoy, which client, from where) and whether
@@ -43,10 +43,17 @@ A local MCP server with three tools:
 - `boundaries_verdict`: a verdict signed by geo.qa for a time window, clean, tripped or unknown, with the command
   that checks it offline.
 
-No tool returns a tripwire's value, path, private link, heartbeat address or signed record: a model's conversation
-is not a place for them. To see or plant decoys, use geo.qa. The console asks for a workspace key (My decoys >
-Workspace keys, on a Pro or Team plan) when it is enabled, and keeps it in your computer's credential store.
-`/boundaries-console:verdict` walks through a signed verdict.
+No tool returns a decoy's place, a tripwire's value, path, private link, heartbeat address or signed record: a
+model's conversation is not a place for them. To see or plant decoys, use geo.qa. The first time Claude Code uses the
+console it opens geo.qa in your browser: sign in, read what it may do, and press Allow (or run `/mcp`). No key is kept
+on the computer; disconnect it on geo.qa, My decoys > AI apps. A team's owner chooses there which kinds of app may
+connect. `/boundaries-console:verdict` walks through a signed verdict.
+
+The same address works without the plugin: in Claude and ChatGPT as a custom connector, in Claude Code with
+`claude mcp add --transport http geoqa-boundaries https://geo.qa/api/ht/v1/mcp`, and in Codex with
+`[mcp_servers.geoqa-boundaries]` and `url = "https://geo.qa/api/ht/v1/mcp"` in `~/.codex/config.toml`, then
+`codex mcp login geoqa-boundaries`. For CI with no browser, `boundaries-console/server/boundaries_mcp.py` is a local
+MCP server that reads a workspace key from `GEOQA_WORKSPACE_KEY`; keep that key off the machines being watched.
 
 ## Install
 
