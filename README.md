@@ -27,9 +27,11 @@ The sensor looks for the hook file in this order:
 2. the file named by `GEOQA_HOOK_FILE`;
 3. `~/.geoqa/geoqa_hook.py`.
 
-With no hook file nothing is recorded, and the decoy's verdict says "unknown", never "clean". A hook file someone
-replaced or emptied sends no checked heartbeats, and the verdict shows that the same way. Get a hook file from your
-decoy's page on geo.qa (**Download geoqa_hook.py**); `/boundaries-sensor:setup` checks where it is.
+With no hook file, nothing is recorded on that machine. Heartbeats do not say which machine sent them: if one machine
+runs a decoy's hook and another does not, the decoy still looks watched, and a verdict can say "clean" for a run on
+the machine without it. Give each machine its own decoy, or run `/boundaries-sensor:setup` before a run to check the
+hook file is in place. Only when no machine sends a decoy's heartbeats does its verdict say "unknown". Get a hook file
+from your decoy's page on geo.qa (**Download geoqa_hook.py**).
 
 ## boundaries-console
 

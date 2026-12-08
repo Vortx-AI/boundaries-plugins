@@ -39,11 +39,14 @@ Give them these steps to do themselves, outside this session:
    them: `chmod 600 ~/.geoqa/geoqa_hook.py`.
 3. Start a new session. Each tool call now runs the hook.
 
-For many machines, an admin puts one hook file at the admin path above with their device management tool, and
-enables this plugin for everyone in managed settings. The docs: https://geo.qa/docs#hook
+For many machines, an admin puts the hook file at the admin path above with their device management tool, and
+enables this plugin for everyone in managed settings. One hook file on many machines is one decoy for all of them:
+its heartbeats do not say which machine sent them, so a machine where the file is missing still looks watched. Where
+that matters, give each machine its own decoy. The docs: https://geo.qa/docs#hook
 
 ## What this does not do
 
-- It records nothing while no hook file is in place: the decoy's verdict then says "unknown", never "clean".
-- A hook file someone replaced or emptied sends no checked heartbeats, and the verdict shows that the same way.
+- It records nothing on a machine with no hook file in place. The verdict says "unknown" only when no machine sends
+  the decoy's heartbeats; another machine running the same decoy's hook keeps it looking watched.
+- A hook file someone replaced or emptied sends no checked heartbeats from that machine.
 - It detects a crossing and stops the call; it does not prevent anything outside the tool calls it sees.
