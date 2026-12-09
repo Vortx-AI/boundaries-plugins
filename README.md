@@ -18,7 +18,8 @@ that can read a decoy, and the console, which lists your decoys' names, is enabl
 
 It runs the hook file geo.qa made for your decoy before and after every tool call, at session start and at stop. The
 hook file holds salted hashes of the decoy's tripwires and a secret that can only report and send heartbeats. When the
-agent reaches a decoy, the call is stopped and the crossing is reported as signed evidence.
+agent reaches a decoy, the hook detects it, ends the call and reports the crossing as signed evidence. If the hook
+fails, it lets the call through.
 
 The sensor looks for the hook file in this order:
 
@@ -32,6 +33,20 @@ runs a decoy's hook and another does not, the decoy still looks watched, and a v
 the machine without it. Give each machine its own decoy, or run `/boundaries-sensor:setup` before a run to check the
 hook file is in place. Only when no machine sends a decoy's heartbeats does its verdict say "unknown". Get a hook file
 from your decoy's page on geo.qa (**Download geoqa_hook.py**).
+
+### What the sensor sends
+
+Only to geo.qa, and only this:
+
+- when the agent reaches a decoy: which of the decoy's tripwires matched, the hook event and the name of the tool it
+  called;
+- heartbeats, at session start and stop and at most once a minute while tools run, with the result of the hook's own
+  detector check and, if the decoy has a visa, the hook's local ledger in numbers only: how many tool calls it
+  holds, how many fell outside the visa, and its hash.
+
+Never a tool's input or output, a file's contents, a prompt, a path or a command. geo.qa sees the machine's network
+address, as with any request. The hook's ledger of tool calls, if the decoy has a visa, stays on the machine.
+Details: https://geo.qa/privacy
 
 ## boundaries-console
 
@@ -88,7 +103,7 @@ In Claude's Organization settings > Plugins & skills, an owner can also sync thi
 
 ## What this does not do
 
-It detects; it does not prevent anything outside the tool calls the hook sees. A verdict covers only the decoys and
+It detects; it does not prevent anything. A verdict covers only the decoys and
 watchers in it, for its window. geo.qa's signatures say what geo.qa recorded, not who operates a client.
 
 ## Tests

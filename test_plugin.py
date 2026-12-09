@@ -59,7 +59,7 @@ ok("gqs_" not in plugin_text and "HOOK_SECRET =" not in plugin_text and "X-Works
 # ── the console: what reaches the model ──
 import http.server, threading
 SECRET_BITS = ["gqs_live_SECRETKEY", "/vault/mcp/SECRETID", "https://geo.qa/api/ht/v1/heartbeat/HBSECRET", "https://ref.example/SECRET",
-               "RECORDBYTES", "t_SECRETTOKEN", "52.13,-0.12"]
+               "RECORDBYTES", "t_SECRETTOKEN", "52.13,-0.12", "SP-4821", "t_PLACETOKEN"]
 SEEN = {}
 
 
@@ -78,7 +78,13 @@ class Stub(http.server.BaseHTTPRequestHandler):
                                "ip": "203.0.113.9", "ua": "python-httpx/0.27", "method": "POST", "path": SECRET_BITS[1], "referer": SECRET_BITS[3],
                                "where": {"city": "Leeds", "country": "GB", "org": "ExampleNet", "lat": 52.13, "lon": -0.12},
                                "who": {"kind": "ai-agent", "name": "agent"}, "record": SECRET_BITS[4], "sig": "c2ln", "anchor": {"status": "anchored"},
-                               "repeats": 0, "last_t": "2026-12-08T10:00:00Z"}]}
+                               "repeats": 0, "last_t": "2026-12-08T10:00:00Z"},
+                              {"n": 6, "t": "2026-12-08T09:00:00Z", "via": "place", "token": {"id": SECRET_BITS[8], "kind": "place",
+                               "label": "Survey point " + SECRET_BITS[7]}, "ip": "203.0.113.8", "ua": "curl/8", "where": {}, "who": {},
+                               "repeats": 0, "last_t": "2026-12-08T09:00:00Z"}]}
+        elif self.path.startswith("/api/ht/v1/manage/verdict?"):
+            body = {"verdict": json.dumps({"v": 4, "type": "scope-verdict", "scope": "tripped", "clean": False, "since": "a", "until": "b",
+                                           "token_ids": [SECRET_BITS[5], SECRET_BITS[8]], "armed": {"armed": True}}), "sig": "c2ln"}
         elif self.path.startswith("/api/ht/v1/workspace/verdict?"):
             body = {"verdict": json.dumps({"v": 4, "type": "estate-verdict", "scope": "tripped", "clean": False, "since": "a", "until": "b",
                                            "armed": {"armed": True}}), "sig": "c2ln"}
@@ -108,8 +114,9 @@ init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolV
 call_ = lambda i, name, args: {"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": name, "arguments": args}}
 out = mcp([init, {"jsonrpc": "2.0", "method": "notifications/initialized"}, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
            call_(3, "boundaries_overview", {}), call_(4, "boundaries_alerts", {"set_id": "hs_a"}),
-           call_(5, "boundaries_verdict", {"since": "2026-12-08T00:00:00Z"})])
-ok(len(out) == 5 and out[0]["result"]["protocolVersion"] == "2025-06-18", "the console answers initialize in the client's version, and not the notification")
+           call_(5, "boundaries_verdict", {"since": "2026-12-08T00:00:00Z"}),
+           call_(6, "boundaries_verdict", {"since": "2026-12-08T00:00:00Z", "set_id": "hs_a"})])
+ok(len(out) == 6 and out[0]["result"]["protocolVersion"] == "2025-06-18", "the console answers initialize in the client's version, and not the notification")
 tools = out[1]["result"]["tools"]
 ok({t["name"] for t in tools} == {"boundaries_overview", "boundaries_alerts", "boundaries_verdict"}
    and all(isinstance(t["annotations"].get(k), bool) for t in tools for k in ("readOnlyHint", "destructiveHint", "openWorldHint"))
@@ -119,10 +126,13 @@ text = json.dumps(out[2:])
 ok(SEEN.get("key") == "gqw_testkey" and not any(b in text for b in SECRET_BITS) and "hooks.example" not in text,
    "no tool passes on a tripwire value, path, link, heartbeat address, token id, place coordinates, referer or record")
 al = out[3]["result"]["structuredContent"]["alerts"][0]
-ok(al["decoy_kind"] == "Decoy MCP server" and al["client"] == "python-httpx/0.27" and al["place"] == "Leeds, GB" and al["network"] == "ExampleNet",
+ok(al["decoy_kind"] == "mcp" and out[3]["result"]["structuredContent"]["alerts"][1]["decoy_kind"] == "place" and al["client"] == "python-httpx/0.27" and al["place"] == "Leeds, GB" and al["network"] == "ExampleNet",
    "an alert still says which kind of decoy, which client, and from where")
 vd = out[4]["result"]["structuredContent"]
 ok(vd["scope"] == "tripped" and vd["signed"]["sig"] == "c2ln" and "geoqa_verify.py verdict.json" in vd["check_offline"], "a verdict comes back signed, with the offline check")
+v1 = out[5]["result"]["structuredContent"]
+ok(v1["scope"] == "tripped" and v1["signed"] is None and "decoy's page" in v1["check_offline"],
+   "a decoy's tripped verdict names its tripwires, so its signed copy stays on geo.qa (review R1)")
 nokey = mcp([init, call_(2, "boundaries_overview", {})], key="")
 ok(nokey[1]["result"]["isError"] is True and "workspace key" in nokey[1]["result"]["content"][0]["text"], "with no key the tool says what to set, as a tool error")
 bad = mcp([init, call_(2, "boundaries_alerts", {"set_id": "../../manage"}), {"jsonrpc": "2.0", "id": 3, "method": "nope"}])
