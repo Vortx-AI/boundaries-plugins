@@ -1,6 +1,6 @@
 {
   "name": "boundaries-console",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "geo.qa Boundaries for the people who run the decoys: read alerts and get signed verdicts from Claude. Signs in with your geo.qa account (no key on this computer). It lists your decoys' names, so connect it only where no watched agent runs. No tool shows where a decoy is.",
   "author": {
     "name": "Vortx AI",
@@ -14,5 +14,6 @@
     "agents",
     "evidence",
     "verdict"
-  ]
+  ],
+  "repository": "https://github.com/Vortx-AI/boundaries-plugins"
 }

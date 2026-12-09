@@ -14,7 +14,8 @@ heartbeats. It cannot read a decoy.
 
 - Do not ask the person for a decoy's private link, its secret, or a workspace key, and do not download the hook file
   yourself. Whoever holds those can read the decoys this hook watches for. The person downloads the file.
-- Do not open, print or edit the hook file. Check only that it is in place.
+- Do not open, print or edit the hook file. Check only that it is in place (`ls -l` or `test -f`): since 9 Dec 2026 the
+  file carries a decoy of its own, so reading it in a session stops the session and alerts the owner.
 
 ## 1. Check where it looks
 
@@ -48,5 +49,8 @@ that matters, give each machine its own decoy. The docs: https://geo.qa/docs#hoo
 
 - It records nothing on a machine with no hook file in place. The verdict says "unknown" only when no machine sends
   the decoy's heartbeats; another machine running the same decoy's hook keeps it looking watched.
-- A hook file someone replaced or emptied sends no checked heartbeats from that machine.
-- It detects a crossing and stops the call; it does not prevent anything outside the tool calls it sees.
+- An emptied hook file sends no heartbeats from that machine. A changed hook file (made from 9 Dec 2026 on) sends
+  unchecked heartbeats and geo.qa reports the change once; a file rewritten to lie can hide it.
+- Opening, printing or copying the hook file in a session counts as a crossing of the file's own marker. A plain
+  `ls -l` or `test -f` of it does not.
+- It detects a crossing and ends the call; it does not prevent anything. If the hook fails, it lets the call through.

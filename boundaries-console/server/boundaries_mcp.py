@@ -41,7 +41,8 @@ def alert_view(t):
     """One alert without anything a watched agent could use: no path, no referer, no token id, no record bytes."""
     w, h = t.get("where") or {}, t.get("who") or {}
     return {"n": t.get("n"), "time": t.get("t"), "last": t.get("last_t"), "repeats": t.get("repeats"), "via": t.get("via"),
-            "decoy_kind": (t.get("token") or {}).get("label"), "client": t.get("ua"), "address": t.get("ip"),
+            # the kind, never the label: a place's label is its name and code, which are in the planted copy (review R1)
+            "decoy_kind": (t.get("token") or {}).get("kind"), "client": t.get("ua"), "address": t.get("ip"),
             "network": w.get("asn_org") or w.get("org"), "place": ", ".join(x for x in (w.get("city"), w.get("country")) if x) or None,
             "client_kind": h.get("kind"), "client_name": h.get("name") or None,
             "anchored": bool(t.get("anchor")) and (t.get("anchor") or {}).get("status")}
@@ -79,10 +80,14 @@ def verdict(a):
     sid = str(a.get("set_id") or "")
     v, _h = api(f"manage/verdict", dict(q, set=sid)) if sid else api("workspace/verdict", q)
     body = json.loads(v["verdict"]) if isinstance(v.get("verdict"), str) else v.get("verdict")
+    # a decoy's tripped verdict names the tripwires crossed (token_ids), and signed text cannot be cut: it stays on geo.qa
+    hide = bool((body or {}).get("token_ids"))
     return {"scope": (body or {}).get("scope"), "clean": (body or {}).get("clean"), "since": (body or {}).get("since"),
             "until": (body or {}).get("until"), "armed": (body or {}).get("armed"),
-            "signed": {"verdict": v.get("verdict"), "sig": v.get("sig")},
-            "check_offline": "Save signed as verdict.json, then: python3 geoqa_verify.py verdict.json (geoqa_verify.py from https://geo.qa/geoqa_verify.py)",
+            "signed": None if hide else {"verdict": v.get("verdict"), "sig": v.get("sig")},
+            "check_offline": ("This verdict names which tripwire was crossed, so its signed copy is on the decoy's page on geo.qa, "
+                              "not here. A verdict for the whole workspace comes here signed." if hide else
+                              "Save signed as verdict.json, then: python3 geoqa_verify.py verdict.json (geoqa_verify.py from https://geo.qa/geoqa_verify.py)"),
             "what_it_means": "clean: no decoy was crossed and the watchers were armed the whole window. tripped: at least one alert "
                              "(or a reset or overflow) in the window. unknown: no alert, but the watchers were not seen armed throughout."}
 
