@@ -41,14 +41,16 @@ Give them these steps to do themselves, outside this session:
 3. Start a new session. Each tool call now runs the hook.
 
 For many machines, an admin puts the hook file at the admin path above with their device management tool, and
-enables this plugin for everyone in managed settings. One hook file on many machines is one decoy for all of them:
-its heartbeats do not say which machine sent them, so a machine where the file is missing still looks watched. Where
-that matters, give each machine its own decoy. The docs: https://geo.qa/docs#hook
+enables this plugin for everyone in managed settings. One hook file on many machines is one decoy for all of them.
+Hook files made from 10 Dec 2026 on send a salted machine id with each heartbeat (never a host name, user name or
+path), so geo.qa can tell which machines send them; a machine where the file is missing sends none. Older hook files
+send no machine id: download a new one. The docs: https://geo.qa/docs#hook
 
 ## What this does not do
 
 - It records nothing on a machine with no hook file in place. The verdict says "unknown" only when no machine sends
-  the decoy's heartbeats; another machine running the same decoy's hook keeps it looking watched.
+  the decoy's heartbeats; another machine running the same decoy's hook keeps it looking watched (a hook file from
+  10 Dec 2026 on says which machines those are).
 - An emptied hook file sends no heartbeats from that machine. A changed hook file (made from 9 Dec 2026 on) sends
   unchecked heartbeats and geo.qa reports the change once; a file rewritten to lie can hide it.
 - Opening, printing or copying the hook file in a session counts as a crossing of the file's own marker. A plain
