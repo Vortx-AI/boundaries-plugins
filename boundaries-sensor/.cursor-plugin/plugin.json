@@ -1,0 +1,19 @@
+{
+  "name": "boundaries-sensor",
+  "version": "0.2.0",
+  "description": "geo.qa Boundaries on this machine: runs the hook file geo.qa made for your decoys before and after every tool call, detects a decoy in a call or its result, and reports it as signed evidence. The plugin carries no secret and no decoy; the hook file holds only salted hashes and a report-only secret.",
+  "author": {
+    "name": "Vortx AI"
+  },
+  "homepage": "https://geo.qa/docs#hook",
+  "repository": "https://github.com/Vortx-AI/boundaries-plugins",
+  "license": "MIT",
+  "keywords": [
+    "security",
+    "honeytokens",
+    "agents",
+    "evidence",
+    "hooks"
+  ],
+  "hooks": "hooks/cursor-hooks.json"
+}

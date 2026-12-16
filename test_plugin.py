@@ -49,6 +49,32 @@ with tempfile.TemporaryDirectory() as home:
     ok(not os.path.exists(system) or json.loads(run(home, stdin="{}").stdout)["file"] == system,
        "the admin's copy, when there is one, comes first (none on this host)" if not os.path.exists(system) else "the admin's copy comes first")
 
+# ── Cursor (its hook docs read 2026-12-09: https://cursor.com/docs/agent/hooks) ──
+j = lambda t: json.loads(t) if t.strip() else None
+with tempfile.TemporaryDirectory() as home:
+    want = {"preToolUse": {"permission": "allow"}, "beforeReadFile": {"permission": "allow"}, "beforeShellExecution": {"permission": "allow"},
+            "beforeMCPExecution": {"permission": "allow"}, "beforeSubmitPrompt": {"continue": True}, "postToolUse": {}, "afterFileEdit": {}, "stop": {}}
+    got = {e: run(home, ["--client", "cursor"], stdin=json.dumps({"hook_event_name": e})) for e in want}
+    ok(all(r.returncode == 0 and r.stdout.strip() and j(r.stdout) == want[e] for e, r in got.items()),
+       "no hook file in Cursor: each call gets the reply that lets it through, in only the keys Cursor documents for it")
+    r = run(home, ["--client", "cursor", "--session-start"], stdin=json.dumps({"hook_event_name": "sessionStart"}))
+    ok(r.returncode == 0 and j(r.stdout) == {}, "no hook file at Cursor's session start: {} (Cursor has no field for a note to the person)")
+    r = run(home, stdin=json.dumps({"hook_event_name": "preToolUse", "cursor_version": "2.1.0"}))
+    ok(r.returncode == 0 and j(r.stdout) == {"permission": "allow"}, "no hook file and no --client: an event with cursor_version is answered as Cursor")
+    os.makedirs(os.path.join(home, ".geoqa"))
+    open(os.path.join(home, ".geoqa", "geoqa_hook.py"), "w").write(FAKE)
+    r = run(home, ["--client", "cursor", "--session-start"], stdin='{"hook_event_name": "sessionStart"}')
+    out = j(r.stdout) or {}
+    ok(out.get("argv") == ["--client", "cursor"] and out.get("stdin") == '{"hook_event_name": "sessionStart"}', "in Cursor the hook file gets --client cursor and the same input")
+cur = json.load(open(os.path.join(HERE, "boundaries-sensor", "hooks", "cursor-hooks.json")))["hooks"]
+ok(set(cur) == {"preToolUse", "postToolUse", "beforeReadFile", "afterFileEdit", "beforeSubmitPrompt", "sessionStart", "stop"}
+   and all(len(v) == 1 and '"${CURSOR_PLUGIN_ROOT}/hooks/run_hook.py" --client cursor' in v[0]["command"] and set(v[0]) == {"command", "timeout"} for v in cur.values())
+   and cur["sessionStart"][0]["command"].endswith("--session-start"),
+   "the Cursor hooks file hooks the events the hook file's install note names, each through the runner with --client cursor")
+man = {k: json.load(open(os.path.join(HERE, "boundaries-sensor", d, "plugin.json"))) for k, d in (("claude", ".claude-plugin"), ("cursor", ".cursor-plugin"))}
+ok(man["cursor"]["name"] == man["claude"]["name"] == "boundaries-sensor" and man["cursor"]["version"] == man["claude"]["version"]
+   and man["cursor"]["hooks"] == "hooks/cursor-hooks.json" and "prevent" not in json.dumps(man).lower(),
+   "the Cursor manifest names the same plugin and version, and points at the Cursor hooks file (hooks/hooks.json is Claude Code's format)")
 hooks = json.load(open(os.path.join(HERE, "boundaries-sensor", "hooks", "hooks.json")))["hooks"]
 ok(set(hooks) == {"PreToolUse", "PostToolUse", "SessionStart", "Stop"}
    and all("${CLAUDE_PLUGIN_ROOT}/hooks/run_hook.py" in h["hooks"][0]["command"] for v in hooks.values() for h in v),

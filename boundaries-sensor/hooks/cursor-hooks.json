@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "preToolUse": [{ "command": "python3 -I \"${CURSOR_PLUGIN_ROOT}/hooks/run_hook.py\" --client cursor", "timeout": 15 }],
+    "postToolUse": [{ "command": "python3 -I \"${CURSOR_PLUGIN_ROOT}/hooks/run_hook.py\" --client cursor", "timeout": 15 }],
+    "beforeReadFile": [{ "command": "python3 -I \"${CURSOR_PLUGIN_ROOT}/hooks/run_hook.py\" --client cursor", "timeout": 15 }],
+    "afterFileEdit": [{ "command": "python3 -I \"${CURSOR_PLUGIN_ROOT}/hooks/run_hook.py\" --client cursor", "timeout": 15 }],
+    "beforeSubmitPrompt": [{ "command": "python3 -I \"${CURSOR_PLUGIN_ROOT}/hooks/run_hook.py\" --client cursor", "timeout": 15 }],
+    "sessionStart": [{ "command": "python3 -I \"${CURSOR_PLUGIN_ROOT}/hooks/run_hook.py\" --client cursor --session-start", "timeout": 15 }],
+    "stop": [{ "command": "python3 -I \"${CURSOR_PLUGIN_ROOT}/hooks/run_hook.py\" --client cursor", "timeout": 15 }]
+  }
+}
