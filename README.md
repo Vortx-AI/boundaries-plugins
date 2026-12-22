@@ -28,6 +28,11 @@ The sensor looks for the hook file in this order:
 2. the file named by `GEOQA_HOOK_FILE`;
 3. `~/.geoqa/geoqa_hook.py`.
 
+The first of these that exists runs. One hook file watches one decoy, so for several decoys (0.3.0) the sensor also runs
+every `.py` file in `hooks/` beside the admin's copy (`/etc/geoqa/hooks/` on Linux) and in `~/.geoqa/hooks/`, or the folder
+`GEOQA_HOOK_DIR` names. They run side by side on each call. When one refuses the call, that answer is given at once, and
+the others still send their own alerts and heartbeats. Two files of the same decoy run as one: the admin's, else the newest.
+
 With no hook file, nothing is recorded on that machine. Hook files made from 10 Dec 2026 on (version 3) send a
 machine id with each heartbeat: a salted hash of the id the operating system keeps for the machine (or of a random id
 kept in `~/.geoqa/machine`), never its name, a user name, an address or a path. The salt is your workspace's or
@@ -112,8 +117,8 @@ and allow only the marketplaces you trust:
 ```
 
 `strictKnownMarketplaces` with only this entry also blocks every other marketplace; add the ones your organisation
-uses. With `allowManagedHooksOnly`, hooks of plugins your managed settings force-enable still run. Put one hook file at
-the admin path above with your device management tool. Do not roll out the console to the machines being watched.
+uses. With `allowManagedHooksOnly`, hooks of plugins your managed settings force-enable still run. Put the hook files at
+the admin paths above with your device management tool. Do not roll out the console to the machines being watched.
 
 In Claude's Organization settings > Plugins & skills, an owner can also sync this repository and set the sensor to
 **Required**.
