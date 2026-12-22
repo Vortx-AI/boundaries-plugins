@@ -49,6 +49,109 @@ with tempfile.TemporaryDirectory() as home:
     ok(not os.path.exists(system) or json.loads(run(home, stdin="{}").stdout)["file"] == system,
        "the admin's copy, when there is one, comes first (none on this host)" if not os.path.exists(system) else "the admin's copy comes first")
 
+# ── several decoys on one machine (0.3.0): every hook file in the hooks folder runs; real files, made from the service's template ──
+import hashlib, http.server, threading, time  # noqa: E401,E402
+reports = []
+
+
+class Sink(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        reports.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        self.send_response(200); self.end_headers(); self.wfile.write(b"{}")
+
+    def log_message(self, *a):
+        pass
+
+
+sink = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Sink)
+threading.Thread(target=sink.serve_forever, daemon=True).start()
+sha = lambda x: hashlib.sha256(x.encode()).hexdigest()
+TEMPLATE_AT = os.path.join(HERE, "..", "service", "hook_template.py")
+HAVE = os.path.isfile(TEMPLATE_AT)  # only beside the service's source; the public plugin repository does not carry it
+TEMPLATE = open(TEMPLATE_AT).read() if HAVE else ""
+if not HAVE:
+    print("skip the several-decoys tests: they build real hook files from the service's template, which is not in this repository")
+
+
+def real_hook(path, n, secret=None):
+    """A hook file as service/app.py hook_file() makes it, for decoy n, whose key is KEY(n)."""
+    salt, control, sensor = sha(f"salt{n}")[:32], "gqctl" + sha(f"c{n}")[:32], "gqsen" + sha(f"s{n}")[:32]
+    table = {sha(salt + sha(KEY(n))): f"t_key{n}", sha(salt + sha(control)): "control", sha(salt + sha(sensor)): f"t_sensor{n}"}
+    t = TEMPLATE
+    for k, v in {"__SET_ID__": f"hs_test{n:06d}", "__REPORT_URL__": f"http://127.0.0.1:{sink.server_port}/r", "__HOOK_SECRET__": secret or f"secret-of-decoy-{n:04d}",
+                 "__SALT__": salt, "__CONTROL__": control, "__SENSOR__": sensor, "__HASHES__": json.dumps(table), "__VISA__": "None", "__MACHINE_SALT__": "0" * 32}.items():
+        t = t.replace(k, v)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "w").write(t)
+
+
+KEY = lambda n: f"gqs_live_{n:032d}"
+pre = lambda text: json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": "/", "tool_input": {"command": "echo " + text}})
+post = lambda text: json.dumps({"hook_event_name": "PostToolUse", "tool_name": "Read", "cwd": "/", "tool_input": {}, "tool_response": text})
+if HAVE:
+    with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as tmp:
+        T = {"TMPDIR": tmp}
+        H = os.path.join(home, ".geoqa", "hooks")
+        real_hook(os.path.join(home, ".geoqa", "geoqa_hook.py"), 1)
+        for n in (2, 3, 4):
+            real_hook(os.path.join(H, f"decoy{n}.py"), n)
+        r = run(home, stdin=pre("hello"), env=T)
+        ok(r.returncode == 0 and r.stdout == "", "several hook files, a call that names no decoy: it goes ahead, nothing is printed")
+        beats = {b["hook_secret"] for b in reports if b.get("heartbeat") and b.get("control")}
+        ok(beats == {f"secret-of-decoy-{n:04d}" for n in (1, 2, 3, 4)}, f"...and each decoy gets its own checked heartbeat ({len(beats)} of 4)")
+        for n in (1, 3, 4):
+            reports.clear()
+            r = run(home, stdin=post(f"a={KEY(n)}"), env=T)
+            out = [json.loads(x) for x in r.stdout.splitlines()]
+            hits = [(b["hook_secret"], b["token_ids"]) for b in reports if "token_ids" in b]
+            ok(len(out) == 1 and out[0]["continue"] is False and hits == [(f"secret-of-decoy-{n:04d}", [f"t_key{n}"])],
+               f"reading decoy {n} ends the session with one answer, and only decoy {n} is reported ({hits})")
+        reports.clear()
+        r = run(home, stdin=pre(f"{KEY(2)} {KEY(4)}"), env=T)
+        ok(len(r.stdout.splitlines()) == 1 and json.loads(r.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+           and sorted(b["hook_secret"][-1] for b in reports if "token_ids" in b) == ["2", "4"], "a call that names two decoys: one refusal, and both decoys are reported")
+        r = run(home, ["--client", "codex"], stdin=pre(KEY(3)), env=T)
+        ok(set(json.loads(r.stdout)) == {"hookSpecificOutput"}, "Codex: the refusal holds only the keys Codex accepts")
+        cur = lambda e, **k: json.dumps(dict({"hook_event_name": e, "cursor_version": "2.1"}, **k))
+        r = run(home, ["--client", "cursor"], stdin=cur("preToolUse", tool_name="Shell", tool_input={"command": "ls"}), env=T)
+        ok([json.loads(x) for x in r.stdout.splitlines()] == [{"permission": "allow"}], "Cursor, no decoy named: one allow, not one for each file")
+        r = run(home, ["--client", "cursor"], stdin=cur("preToolUse", tool_name="Shell", tool_input={"command": "echo " + KEY(4)}), env=T)
+        ok(len(r.stdout.splitlines()) == 1 and json.loads(r.stdout)["permission"] == "deny", "Cursor: one decoy's refusal wins over the others' allows")
+        r = run(home, ["--client", "cursor"], stdin=cur("postToolUse", tool_name="MCP:x", tool_input={}, tool_output=KEY(2)), env=T)
+        ok("updated_mcp_tool_output" in json.loads(r.stdout), "Cursor: a decoy in an MCP result is replaced by the note")
+        # a file that crashes, one that hangs, one that is no hook file's text: the others still answer, at once
+        open(os.path.join(H, "a_crash.py"), "w").write("raise SystemExit('no')")
+        open(os.path.join(H, "b_hang.py"), "w").write("import time; time.sleep(60)")
+        open(os.path.join(H, "c_noise.py"), "w").write("print('not json'); print('[1]')")
+        open(os.path.join(H, ".hidden.py"), "w").write("print('{\"continue\": false}')")
+        open(os.path.join(H, "notes.txt"), "w").write("x")
+        t0 = time.time()
+        p = subprocess.Popen([sys.executable, "-I", RUNNER], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=dict({"PATH": os.environ.get("PATH", ""), "HOME": home}, **T))
+        p.stdin.write(pre(KEY(3))); p.stdin.close()
+        first, at = json.loads(p.stdout.readline()), time.time() - t0
+        ok(first["continue"] is False and at < 5, f"beside a crashed and a hanging file, the refusal is given at once ({at:.1f} s)")
+        rest = p.stdout.read(); p.wait(); took = time.time() - t0
+        ok(rest == "" and p.returncode == 0 and took < 15, f"...and the hanging file is stopped before the client's 15 s ({took:.1f} s)")
+        for f in ("a_crash.py", "b_hang.py", "c_noise.py"):
+            os.remove(os.path.join(H, f))
+        # the same decoy twice: a new download beside the old file runs alone
+        old = os.path.join(home, ".geoqa", "geoqa_hook.py"); os.utime(old, (1, 1))
+        real_hook(os.path.join(H, "decoy1.py"), 1, secret="the-new-download-0001")
+        reports.clear(); run(home, stdin=post(KEY(1)), env=T)
+        ok([b["hook_secret"] for b in reports if "token_ids" in b] == ["the-new-download-0001"], "two files of one decoy: the newest runs, so one alert, not two")
+        reports.clear(); run(home, stdin=pre("cat ~/.geoqa/hooks/decoy2.py"), env=T)
+        ok([(b["hook_secret"][-1], b["token_ids"]) for b in reports if "token_ids" in b] == [("2", ["t_sensor2"])], "a call that opens a hook file in the folder alerts, for that file's decoy")
+        other = os.path.join(home, "other"); real_hook(os.path.join(other, "x.py"), 9)
+        r = run(home, stdin=post(KEY(9)), env=dict(T, GEOQA_HOOK_DIR=other))
+        ok(json.loads(r.stdout)["continue"] is False and run(home, stdin=post(KEY(3)), env=dict(T, GEOQA_HOOK_DIR=other)).stdout == "", "GEOQA_HOOK_DIR names another folder in place of ~/.geoqa/hooks")
+        many = os.path.join(home, "many")
+        for n in range(100, 140):
+            real_hook(os.path.join(many, f"d{n}.py"), n)
+        run(home, stdin=pre("x"), env=dict(T, GEOQA_HOOK_DIR=many)); t0 = time.time()
+        r = run(home, stdin=post(KEY(139)), env=dict(T, GEOQA_HOOK_DIR=many)); took = time.time() - t0
+        ok(json.loads(r.stdout)["continue"] is False and took < 5, f"40 decoys: the last one is still caught ({took:.2f} s with its report)")
+sink.shutdown()
+
 # ── Cursor (its hook docs read 2026-12-09: https://cursor.com/docs/agent/hooks) ──
 j = lambda t: json.loads(t) if t.strip() else None
 with tempfile.TemporaryDirectory() as home:
