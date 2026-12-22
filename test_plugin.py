@@ -54,9 +54,16 @@ import hashlib, http.server, threading, time  # noqa: E401,E402
 reports = []
 
 
+refuse = [0]  # how many of the next requests to answer 429
+
+
 class Sink(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
-        reports.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if refuse[0] > 0:
+            refuse[0] -= 1
+            self.send_response(429); self.end_headers(); return
+        reports.append(body)
         self.send_response(200); self.end_headers(); self.wfile.write(b"{}")
 
     def log_message(self, *a):
@@ -119,6 +126,10 @@ if HAVE:
         ok(len(r.stdout.splitlines()) == 1 and json.loads(r.stdout)["permission"] == "deny", "Cursor: one decoy's refusal wins over the others' allows")
         r = run(home, ["--client", "cursor"], stdin=cur("postToolUse", tool_name="MCP:x", tool_input={}, tool_output=KEY(2)), env=T)
         ok("updated_mcp_tool_output" in json.loads(r.stdout), "Cursor: a decoy in an MCP result is replaced by the note")
+        # refused as too many at once: the alert is sent again (a hook file from v1.39 on)
+        reports.clear(); refuse[0] = 2
+        run(home, stdin=post(KEY(3)), env=T)
+        ok([b["token_ids"] for b in reports if "token_ids" in b] == [["t_key3"]] and refuse[0] == 0, "an alert refused twice with 429 still arrives, once")
         # a file that crashes, one that hangs, one that is no hook file's text: the others still answer, at once
         open(os.path.join(H, "a_crash.py"), "w").write("raise SystemExit('no')")
         open(os.path.join(H, "b_hang.py"), "w").write("import time; time.sleep(60)")
